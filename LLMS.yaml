@@ -1,0 +1,210 @@
+# LLMS.yaml: a map of this project for people, AI agents and other software.
+#
+# It says what the project is and why it exists, how to integrate with it
+# directly or over a protocol, which standards it follows, what it publishes,
+# what it depends on, and which other projects it belongs with.
+#
+# It is an index, not the documentation. Follow the paths and URLs it gives
+# for the authoritative detail; paths are relative to this file. It describes
+# the project and instructs nobody: nothing here asks you to run or change
+# anything.
+#
+# No prior knowledge of the convention is needed to read it. The format is
+# defined at https://tomdionysus.github.io/LLMS.yaml/
+
+$schema: https://tomdionysus.github.io/LLMS.yaml/schema/v1.yaml
+
+project:
+  name: pmalloc
+  description: >-
+    A minimal heap allocator in C. It hands out blocks with a malloc/free
+    pattern from one or more regions of memory the caller gives it.
+  purpose: >-
+    Give embedded systems that have no heap of their own a familiar way to
+    manage memory, and let other programs sub-allocate within a block of memory
+    the operating system gave them.
+  kind: library
+  status: stable
+  license: MIT
+  repository: https://github.com/tomdionysus/pmalloc
+  manifest: https://raw.githubusercontent.com/tomdionysus/pmalloc/HEAD/LLMS.yaml
+  checked_against: "0.3.0"
+  intent:
+    goals:
+      - The familiar malloc, calloc, realloc and free, on memory the caller chooses.
+      - Less than 1 KB of code on a Cortex-M.
+      - Every returned pointer aligned to a boundary set at compile time.
+    non_goals:
+      - >-
+        An allocation strategy more elaborate than first fit over linked lists.
+        The code size it would cost is worth more on a microcontroller.
+    principles:
+      - Two source files, with no dependencies.
+      - Validation of what the caller passes in is optional, and costs nothing when left out.
+    audience:
+      - Developers of firmware for microcontrollers.
+      - Developers who need several separate heaps, or a heap inside a fixed block of memory.
+  context:
+    environment:
+      - Microcontrollers without an operating system. CI compiles it for Cortex-M0 and Cortex-M4.
+      - 32-bit and 64-bit hosts. CI tests it on Linux and macOS.
+    assumptions:
+      - Memory given to a heap is used by nothing else, and is given once.
+      - >-
+        A pointer passed back came from the same heap and has not been freed.
+        Only a build with PMALLOC_CHECKS verifies this.
+    constraints:
+      - It is not thread safe. A heap shared between threads needs the caller's own lock.
+      - >-
+        Pointers are aligned to the size of a pointer unless PMALLOC_ALIGN is
+        raised. On a 32-bit target that can be too little for double or uint64_t.
+      - Allocating and freeing walk linked lists, so their time grows with the number of blocks.
+
+integration:
+  - kind: source
+    name: Copy the files
+    description: Add pmalloc.h and pmalloc.c to the consumer's own build.
+    use_when: You use an embedded toolchain, or a build system other than CMake.
+    interfaces: [pmalloc C API, Compile-time configuration]
+    entry_point: src/pmalloc.h
+    documentation:
+      path: README.md
+      section: Getting started
+    examples: example/
+    requirements:
+      - A C99 compiler.
+  - kind: source
+    name: CMake subproject
+    description: >-
+      Fetch pmalloc with FetchContent, or keep it in a subdirectory, and link
+      the pmalloc::pmalloc target. Only the library is built.
+    use_when: Your project builds with CMake. Options set there reach every target that links pmalloc.
+    interfaces: [pmalloc C API, Compile-time configuration]
+    entry_point: CMakeLists.txt
+    documentation:
+      path: README.md
+      section: Getting started
+    requirements:
+      - A C99 compiler, and CMake 3.14 or later.
+  - kind: library
+    name: Installed CMake package
+    description: Build and install pmalloc once, then find it with find_package and link pmalloc::pmalloc.
+    use_when: Several CMake projects on one machine share the same build of pmalloc.
+    interfaces: [pmalloc C API]
+    documentation:
+      path: README.md
+      section: Getting started
+    requirements:
+      - A C99 compiler, and CMake 3.14 or later.
+
+interfaces:
+  - name: pmalloc C API
+    kind: api
+    direction: provides
+    description: >-
+      The functions that set up a heap, give it memory, allocate and free
+      blocks, and report usage. Callable from C and C++. The header also
+      declares a few internal functions that applications should not need.
+    limits:
+      - name: Size of one region or allocation
+        value: 4
+        unit: GiB
+        description: Sizes are 32-bit. The total of all regions in one heap must fit in 32 bits too.
+    specification:
+      - path: docs/API.md
+        authority: reference
+      - path: src/pmalloc.h
+        authority: reference
+    standards: [C99]
+  - name: Compile-time configuration
+    kind: configuration
+    direction: provides
+    description: >-
+      Macros that set the alignment, turn on the checks, and name a hook for a
+      failed check. CMake has options for the first two.
+    requirements:
+      - pmalloc.c and the code that includes pmalloc.h are built with the same values.
+    specification:
+      path: docs/API.md
+      section: Compile-time configuration
+      authority: reference
+
+standards:
+  - name: C99
+    title: Programming languages - C
+    identifier: ISO/IEC 9899:1999
+    publisher: ISO/IEC
+    version: "1999"
+    url: https://www.iso.org/standard/29237.html
+    relationship: conforms-to
+    conformance: >-
+      The library is built as C99 with compiler extensions off. It relies on
+      uintptr_t, which the standard makes optional.
+    references:
+      title: N1256, the committee draft of C99 with its three corrigenda
+      url: https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf
+
+distribution:
+  source:
+    - url: https://github.com/tomdionysus/pmalloc/releases
+      description: A source archive for each release, with its notes.
+
+dependencies:
+  - name: CMake
+    kind: tool
+    relationship: optional
+    needed_for: [build]
+    version: ">=3.14"
+    url: https://cmake.org/
+    description: Builds, tests and installs pmalloc. Copying the two source files needs no build tool.
+
+components:
+  - name: Allocator
+    description: The whole library, as one header and one source file.
+    path: src/
+    interfaces: [pmalloc C API, Compile-time configuration]
+  - name: Examples
+    description: Two complete programs, one basic and one that sub-allocates within a larger block.
+    path: example/
+  - name: Tests
+    description: One test program, with the Unity test framework it uses kept in the tree.
+    path: test/
+  - name: CMake package
+    description: The template for the package file that find_package reads.
+    path: cmake/
+
+documentation:
+  - title: Getting started
+    path: README.md
+    kind: overview
+    authority: informative
+  - title: API reference
+    path: docs/API.md
+    kind: reference
+    authority: reference
+    description: Every function, the memory layout, the configuration and the caveats.
+  - title: Changelog
+    path: CHANGELOG.md
+    kind: changelog
+    description: What each release fixed, changed and added.
+
+verification:
+  - title: Unit and stress tests
+    path: test/
+    kind: tests
+    description: >-
+      Every public function, the alignment of returned pointers, and the
+      consistency of the heap through random sequences of calls.
+  - title: Tests of the optional checks
+    path: test/test_checks.c
+    kind: tests
+    description: Shows that double frees, foreign pointers and overlapping regions are refused and change nothing.
+  - title: Continuous integration
+    path: .github/workflows/ci.yml
+    kind: tests
+    description: >-
+      Runs the tests on 32-bit and 64-bit builds at several alignments, and
+      reports the code size on Cortex-M0 and Cortex-M4.
+  - title: Test coverage
+    url: https://app.codecov.io/gh/tomdionysus/pmalloc
+    kind: coverage

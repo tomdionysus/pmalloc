@@ -97,6 +97,11 @@ call, and nothing at all when left off. See [PMALLOC_CHECKS](docs/API.md#pmalloc
 The [API reference](docs/API.md) covers every function, the memory layout, the configuration and
 the caveats.
 
+## Project map
+
+[`LLMS.yaml`](LLMS.yaml) describes this project for people and for AI agents: what it is, how to
+integrate with it, the standards it follows and where the documentation is.
+
 ## Building and testing
 
 ```bash
