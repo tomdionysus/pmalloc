@@ -99,8 +99,8 @@ Because it usually names a function of yours, define it in a configuration heade
 ### PMALLOC_CONFIG_HEADER
 
 Define `PMALLOC_CONFIG_HEADER` as a quoted file name, and `pmalloc.h` includes that file before
-anything else, so `PMALLOC_ALIGN`, `PMALLOC_CHECKS` and `PMALLOC_CHECK_FAILED` can be set in one
-place:
+it reads any option, so `PMALLOC_ALIGN`, `PMALLOC_CHECKS` and `PMALLOC_CHECK_FAILED` can be set in
+one place:
 
 ```bash
 cc -DPMALLOC_CONFIG_HEADER='"pmalloc_config.h"' -Iconfig -c src/pmalloc.c
@@ -130,8 +130,8 @@ typedef struct pmalloc {
     pmalloc_item_t *available;  // The linked list of available blocks
     pmalloc_item_t *assigned;   // The linked list of allocated blocks
     uint32_t freemem;           // The current free memory count
-    uint32_t totalmem;          // The total available free memory
-    uint32_t totalnodes;        // The number of nodes in the allocated list
+    uint32_t totalmem;          // The usable bytes in all regions, free or not
+    uint32_t totalnodes;        // The number of blocks, free and allocated
 } pmalloc_t;
 ```
 
@@ -323,6 +323,9 @@ void pmalloc_dump_stats(pmalloc_t *pm);
 
 Print the heap's counters and every block on both chains, with its header address, payload start,
 end, total bytes, header bytes and size.
+
+The header declares it only when `DEBUG` is defined, so code that calls it must be compiled with
+`DEBUG` too. Linking the CMake target does not define it for you.
 
 ## Caveats
 

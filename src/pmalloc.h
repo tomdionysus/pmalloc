@@ -17,7 +17,7 @@
 #endif
 
 // Alignment, in bytes, of every block header and every pointer pmalloc returns. Must be a power
-// of two no smaller than the alignment of a pointer. Override at compile time, for example
+// of two no smaller than the size of a pointer. Override at compile time, for example
 // -DPMALLOC_ALIGN=16, and build pmalloc.c and its callers with the same value.
 //
 // Define PMALLOC_CHECKS to validate every pointer passed to pmalloc_free, pmalloc_realloc and
@@ -41,8 +41,8 @@ typedef struct pmalloc {
     pmalloc_item_t* available;  // The linked list of available blocks
     pmalloc_item_t* assigned;   // The linked list of allocated blocks
     uint32_t freemem;           // The current free memory count
-    uint32_t totalmem;          // The total available free memory
-    uint32_t totalnodes;        // The number of nodes in the allocated list
+    uint32_t totalmem;          // The usable bytes in all regions, free or not
+    uint32_t totalnodes;        // The number of blocks, free and allocated
 } pmalloc_t;
 
 void pmalloc_init(pmalloc_t* pm);
